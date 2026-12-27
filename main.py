@@ -21,7 +21,7 @@ class AssistantRequest(BaseModel):
     question:str=Field(min_length=1,max_length=1000)
     api_key:str=Field(min_length=10,max_length=256)
     include_camera:bool=True
-    model:str="gemini-2.5-flash"
+    model:str="gemini-3.8-flash"
 
 class SpeakRequest(BaseModel):
     text:str=Field(min_length=1,max_length=500)
