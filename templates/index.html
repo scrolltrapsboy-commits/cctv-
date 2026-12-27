@@ -1,16 +1,30 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CP-E35A Camera Talk</title><link rel="stylesheet" href="/static/style.css"></head>
-<body><main class="shell"><header><div class="mark">CT</div><div><h1>Camera Talk</h1><p>CP PLUS CP-E35A · Laptop bridge test</p></div><span id="server" class="pill">Checking server…</span></header>
-<section class="device"><div><small>CAMERA IP</small><strong>192.168.31.25</strong></div><div><small>CAMERA TRANSPORT</small><strong id="camera">Waiting for laptop test</strong></div><div><small>RENDER BRIDGE</small><strong id="bridge">Disconnected</strong></div></section>
-<section class="settings"><div class="section-head"><div><h2>Connection test</h2><p>Keep the laptop on the same Wi-Fi as the camera and run the bridge program.</p></div><span class="tag">Laptop bridge</span></div>
-<div class="controls"><button id="test-bridge" type="button">Test laptop connection</button><button id="test-camera" type="button" class="secondary">Get camera snapshot</button></div>
-<p id="test-result" class="hint">Waiting for the laptop bridge. The website reaches the laptop through an authenticated outbound WebSocket connection.</p>
-<img id="camera-frame" alt="Camera snapshot will appear here" style="display:none;width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin-top:14px;background:#111">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CP PLUS Camera Control Center</title><link rel="stylesheet" href="/static/style.css"></head>
+<body><main class="shell">
+<header><div class="mark">CP</div><div><h1>CP PLUS Camera Control Center</h1><p>CP-E35A · Local laptop bridge · Remote dashboard</p></div><span id="server" class="pill">Checking server…</span></header>
+<section class="device">
+<div><small>CAMERA</small><strong>CP PLUS CP-E35A</strong></div><div><small>CAMERA IP</small><strong>192.168.31.25</strong></div><div><small>SERVER</small><strong id="server-state">Checking…</strong></div>
+<div><small>LAPTOP BRIDGE</small><strong id="bridge">Checking…</strong></div><div><small>VIDEO</small><strong id="video-state">Not tested</strong></div><div><small>CAMERA SPEAKER</small><strong id="talkback-state">Not tested</strong></div>
 </section>
-<section class="settings"><div class="section-head"><div><h2>Speech test</h2><p>Generate speech and check whether the laptop bridge receives the audio payload.</p></div><span class="tag">Camera playback not verified</span></div>
-<label for="provider">Provider</label><select id="provider"><option value="edge">Edge TTS — no API key</option><option value="gemini">Google Gemini TTS</option><option value="elevenlabs">ElevenLabs TTS</option></select>
-<div id="key-wrap" style="display:none"><label for="api-key">API key</label><div class="key-row"><input id="api-key" type="password" autocomplete="off" placeholder="Paste provider API key"><button type="button" class="secondary" id="show-key">Show</button></div><p class="hint">Saved only in this browser's local storage.</p></div>
-<div class="provider-fields"><div><label for="voice">Voice</label><select id="voice"></select></div><div><label for="style">Speaking style</label><input id="style" value="Clear, natural, friendly announcement" maxlength="180"></div></div>
-<div class="settings-actions"><button id="save-settings" class="secondary">Save settings</button><span id="settings-state">Not saved</span></div></section>
-<section class="composer"><label for="message">Message to speak</label><textarea id="message" maxlength="500">Hello. This is a camera speaker test.</textarea><div class="controls"><button id="speak">Generate and send to bridge</button></div><audio id="preview" controls></audio><p class="hint">This test verifies TTS generation and delivery to the laptop bridge only. It does not prove that audio plays through the camera speaker.</p></section>
-<section class="log"><h2>Activity log</h2><pre id="log">Starting status checks…</pre></section><footer>Do not expose the camera RTSP port to the public internet. The camera RTSP URL stays in the laptop bridge's local .env file.</footer></main><script src="/static/app.js"></script></body></html>
+<section class="panel"><div class="section-head"><div><h2>Live camera</h2><p>Start the live feed after the laptop bridge and RTSP connection are working.</p></div><span class="tag" id="feed-badge">Feed stopped</span></div>
+<div class="viewer"><img id="live-feed" alt="Camera live feed will appear here"><div id="viewer-placeholder">Camera feed is stopped. Run diagnostics, then select Start live feed.</div></div>
+<div class="controls"><button id="start-feed">Start live feed</button><button id="stop-feed" class="secondary">Stop feed</button><button id="snapshot" class="secondary">Take snapshot</button></div>
+<img id="snapshot-image" alt="Latest snapshot" class="snapshot-image" hidden>
+</section>
+<section class="panel"><div class="section-head"><div><h2>Connection diagnostics</h2><p>Tests laptop-to-camera ports and both configured RTSP paths.</p></div></div>
+<div class="controls"><button id="bridge-test">Test server ↔ laptop</button><button id="camera-diagnostics" class="secondary">Run camera diagnostics</button></div><pre id="diagnostics" class="result">No diagnostic run yet.</pre>
+</section>
+<section class="panel"><div class="section-head"><div><h2>Camera controls</h2><p>These buttons report actual support; they do not pretend unsupported features work.</p></div></div>
+<div class="controls"><button id="ptz-test" class="secondary">Test PTZ control</button><button id="talkback-test" class="secondary">Test camera talkback</button></div><pre id="control-result" class="result">PTZ and speaker talkback have not been tested.</pre>
+</section>
+<section class="panel"><div class="section-head"><div><h2>AI speech / Gemini</h2><p>Generate speech, preview it in the browser, and check bridge delivery separately from camera-speaker playback.</p></div></div>
+<label for="provider">Speech provider</label><select id="provider"><option value="gemini">Gemini TTS</option><option value="edge">Edge TTS — no API key</option></select>
+<div id="key-wrap"><label for="api-key">Gemini API key</label><div class="key-row"><input id="api-key" type="password" autocomplete="off" placeholder="Paste Google AI Studio API key"><button id="show-key" class="secondary" type="button">Show</button></div><p class="hint">Key is stored only in this browser. It is sent to this server only when you generate speech.</p></div>
+<div class="provider-fields"><div><label for="voice">Voice</label><select id="voice"><option>Kore</option><option>Puck</option><option>Charon</option><option>Fenrir</option><option>Aoede</option></select></div><div><label for="style">Voice style</label><input id="style" value="Clear, natural, friendly announcement"></div></div>
+<label for="message">Text to speak</label><textarea id="message">Hello. This is a camera speaker test.</textarea>
+<div class="controls"><button id="generate-speech">Generate and preview speech</button><button id="talkback-send" class="secondary">Send audio to camera test</button></div>
+<audio id="preview" controls></audio><pre id="speech-result" class="result">Speech has not been generated.</pre>
+</section>
+<section class="panel"><h2>Activity log</h2><pre id="log" class="result">Dashboard ready. Waiting for tests…</pre></section>
+<footer>Do not expose the camera RTSP port to the public internet. The camera's RTSP URL and credentials remain on the laptop in its private .env file.</footer>
+</main><script src="/static/app.js"></script></body></html>
