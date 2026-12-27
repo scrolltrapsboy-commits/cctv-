@@ -41,7 +41,7 @@ def onvif_services():
             except Exception as e: streams.append({"name":str(getattr(profile,"Name","profile")),"token":str(profile.token),"error":str(e)})
         global _discovered_uri
         valid=[s for s in streams if s.get("uri")]
-        if valid and not CAMERA_RTSP_URL: _discovered_uri=valid[0]["uri"]
+        if valid: _discovered_uri=valid[0]["uri"]
         ptz=False
         try:
             ptzsvc=cam.create_ptz_service()
@@ -52,7 +52,15 @@ def onvif_services():
     except Exception as e: return {"ok":False,"error":f"ONVIF discovery failed: {type(e).__name__}: {e}"}
 
 def active_rtsp():
-    return CAMERA_RTSP_URL or _discovered_uri or ""
+    # Prefer the camera's ONVIF profile URI; add credentials if the URI omits them.
+    if _discovered_uri:
+        p=urlparse(_discovered_uri)
+        if p.hostname and ONVIF_USER and p.username is None:
+            from urllib.parse import quote
+            auth=quote(ONVIF_USER,safe="")+":"+quote(ONVIF_PASSWORD,safe="")+"@"
+            return p._replace(netloc=auth+p.netloc).geturl()
+        return _discovered_uri
+    return CAMERA_RTSP_URL
 
 def rtsp_read(url=None):
     url=url or active_rtsp()
