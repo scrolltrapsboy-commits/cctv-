@@ -37,7 +37,7 @@ def onvif_services():
                 req.StreamSetup={"Stream":"RTP-Unicast","Transport":{"Protocol":"RTSP"}}
                 req.ProfileToken=profile.token
                 result=media.GetStreamUri(req)
-                streams.append({"name":str(getattr(profile,"Name","profile")),"token":str(profile.token),"uri":str(result.Uri)})
+                streams.append({"name":str(getattr(profile,"Name","profile")),"token":str(profile.token),"uri_available":bool(result.Uri)})
             except Exception as e: streams.append({"name":str(getattr(profile,"Name","profile")),"token":str(profile.token),"error":str(e)})
         global _discovered_uri
         valid=[s for s in streams if s.get("uri")]
@@ -48,7 +48,7 @@ def onvif_services():
             ptzsvc.GetNodes()
             ptz=True
         except Exception: pass
-        return {"ok":True,"authenticated":True,"profiles":streams,"ptz_service":ptz,"selected_stream":(_discovered_uri or (valid[0]["uri"] if valid else None))}
+        return {"ok":True,"authenticated":True,"profiles":streams,"ptz_service":ptz,"stream_uri_discovered":bool(_discovered_uri)}
     except Exception as e: return {"ok":False,"error":f"ONVIF discovery failed: {type(e).__name__}: {e}"}
 
 def active_rtsp():
