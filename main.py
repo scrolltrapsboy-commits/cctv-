@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 import edge_tts
 
 BRIDGE_TOKEN=os.getenv("BRIDGE_TOKEN","")
-GEMINI_TTS_MODEL=os.getenv("GEMINI_TTS_MODEL","gemini-3.1-flash-tts-preview")
+GEMINI_TTS_MODEL=os.getenv("GEMINI_TTS_MODEL","gemini-3.8-flash-tts")
 app=FastAPI(title="CP PLUS Camera Console",version="1.0.0")
 app.mount("/static",StaticFiles(directory="static"),name="static")
 bridge:Optional[WebSocket]=None
