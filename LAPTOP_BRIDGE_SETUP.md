@@ -4,8 +4,8 @@
 - Server and laptop-bridge status.
 - Camera diagnostics: TCP checks for the RTSP port, ONVIF port 8000 and service port 6668; RTSP checks for both `/live/channel0` and `/live/channel1`.
 - Camera snapshot and a browser live-feed view (MJPEG snapshots relayed through the laptop).
-- PTZ test button (reports that the PTZ driver is not configured; it does not move the camera).
-- Camera talkback test button (reports that the CP PLUS/ezyKam+ speaker transport is not implemented; it does not claim audio was played).
+- ONVIF media-profile discovery and stream-URI selection; stream URLs are not returned to the browser.\n- ONVIF PTZ directional controls (requires the ONVIF username/password in the private laptop `.env`).\n- QR decoding from the current camera frame.
+- Camera talkback diagnostic (does not claim speaker playback until a compatible audio-return protocol is verified).\n- Gemini text/vision assistant and browser wake phrase `Hey Gemini` (requires a Gemini API key and the dashboard tab/microphone to remain active).
 - Gemini TTS generation and browser audio preview, plus Edge TTS fallback.
 
 ## Fresh laptop install (Windows PowerShell)
@@ -37,7 +37,7 @@ ONVIF_PORT=8000
 
 Keep the PowerShell window open. The bridge is the laptop-to-camera local network connection. Do not paste the RTSP password into the website or GitHub.
 
-## Test sequence
+## Existing .env update\n\nThe ONVIF switch/password you already configured in ezyKam+ are camera-side settings. The bridge also needs those same ONVIF login values locally to authenticate its ONVIF requests. Add the following lines to the existing private `.env` file (do not send the password in chat or commit it):\n\n```dotenv\nCAMERA_IP=192.168.31.25\nONVIF_HOST=192.168.31.25\nONVIF_PORT=8000\nONVIF_USER=your-camera-onvif-username\nONVIF_PASSWORD=your-existing-onvif-password\n```\n\nLeave `CAMERA_RTSP_URL` blank to let the bridge discover the stream URI from ONVIF first. If ONVIF discovery cannot return a URI, add the working RTSP URL locally.\n\n## Test sequence
 1. Open the deployed Render website and hard-refresh it (Ctrl+F5).
 2. Click **Test server ↔ laptop**.
 3. Click **Run camera diagnostics** and read the port results and each RTSP path result.
