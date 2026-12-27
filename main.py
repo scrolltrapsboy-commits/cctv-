@@ -17,6 +17,12 @@ pending={}
 last_bridge_status="Not connected"
 bridge_connected_at=None
 
+class AssistantRequest(BaseModel):
+    question:str=Field(min_length=1,max_length=1000)
+    api_key:str=Field(min_length=10,max_length=256)
+    include_camera:bool=True
+    model:str="gemini-2.5-flash"
+
 class SpeakRequest(BaseModel):
     text:str=Field(min_length=1,max_length=500)
     provider:str="edge"
@@ -76,6 +82,14 @@ async def camera_mjpeg():
     if bridge is None: raise HTTPException(503,"Laptop bridge is offline.")
     return StreamingResponse(mjpeg_generator(),media_type="multipart/x-mixed-replace; boundary=frame",headers={"Cache-Control":"no-store","X-Accel-Buffering":"no"})
 
+@app.post("/api/camera/qr")
+async def camera_qr(): return await bridge_request({"action":"qr_scan"},30)
+
+@app.post("/api/camera/ptz")
+async def camera_ptz(direction:str="stop",speed:float=0.45,duration:float=0.45):
+    if direction not in {"left","right","up","down","stop"}: raise HTTPException(400,"Invalid PTZ direction")
+    return await bridge_request({"action":"ptz_move","direction":direction,"speed":max(0.1,min(speed,1.0)),"duration":max(0.15,min(duration,1.2))},20)
+
 @app.post("/api/camera/ptz-test")
 async def ptz_test(): return await bridge_request({"action":"ptz_test"},25)
 
@@ -112,6 +126,27 @@ async def edge_audio(text,voice):
     audio=b"".join(chunks)
     if not audio:raise HTTPException(502,"Edge TTS returned empty audio.")
     return audio,"audio/mpeg"
+
+@app.post("/api/assistant")
+async def gemini_assistant(req:AssistantRequest):
+    prompt=("You are Gemini, a concise helpful home camera assistant. Answer the user's question. "
+            "When a camera image is supplied, describe only visible evidence, do not identify people, "
+            "do not infer sensitive traits, and clearly state uncertainty. "
+            "If the frame does not show the requested information, say so.\nQuestion: "+req.question)
+    parts=[{"text":prompt}]
+    if req.include_camera:
+        snap=await bridge_request({"action":"snapshot"},30)
+        if snap.get("ok") and snap.get("image_base64"):
+            parts.append({"inline_data":{"mime_type":"image/jpeg","data":snap["image_base64"]}})
+    url=f"https://generativelanguage.googleapis.com/v1beta/models/{req.model}:generateContent"
+    async with httpx.AsyncClient(timeout=90) as client:
+        response=await client.post(url,headers={"x-goog-api-key":req.api_key,"Content-Type":"application/json"},
+          json={"contents":[{"parts":parts}],"generationConfig":{"temperature":0.3,"maxOutputTokens":700}})
+    if response.is_error: raise HTTPException(502,f"Gemini HTTP {response.status_code}: {response.text[:700]}")
+    data=response.json()
+    answer="".join(p.get("text","") for p in data.get("candidates",[{}])[0].get("content",{}).get("parts",[])).strip()
+    if not answer: raise HTTPException(502,"Gemini returned no text answer.")
+    return {"ok":True,"answer":answer,"model":req.model,"camera_used":len(parts)>1}
 
 @app.post("/api/speak")
 async def speak(req:SpeakRequest):
