@@ -1,62 +1,54 @@
-# Laptop bridge test (Windows)
+# CP PLUS Camera Control Center — fresh setup
 
-This is a temporary test mode. The laptop must stay on and connected to the same home Wi-Fi as the CP PLUS camera.
+## What the dashboard now contains
+- Server and laptop-bridge status.
+- Camera diagnostics: TCP checks for the RTSP port, ONVIF port 8000 and service port 6668; RTSP checks for both `/live/channel0` and `/live/channel1`.
+- Camera snapshot and a browser live-feed view (MJPEG snapshots relayed through the laptop).
+- PTZ test button (reports that the PTZ driver is not configured; it does not move the camera).
+- Camera talkback test button (reports that the CP PLUS/ezyKam+ speaker transport is not implemented; it does not claim audio was played).
+- Gemini TTS generation and browser audio preview, plus Edge TTS fallback.
 
-## 1. Wait for Render deployment
-The website now has:
-- **Test laptop connection**: verifies the authenticated laptop-to-Render WebSocket.
-- **Get camera snapshot**: asks the laptop to read one RTSP frame and return it through Render.
-- **Speech test**: generates audio and sends its payload to the laptop bridge. This proves delivery to the laptop only; it does NOT prove camera-speaker talkback.
-
-## 2. Copy the Render bridge token
-In Render, open the deployed service -> Environment -> copy the value of `BRIDGE_TOKEN`.
-Do not share this token publicly.
-
-## 3. Prepare the laptop
-Install Python 3.11 or 3.12. Download/clone this repository, open PowerShell in the repository folder, then run:
+## Fresh laptop install (Windows PowerShell)
+Close the old bridge window first. Run this from a new PowerShell window:
 
 ```powershell
+$ErrorActionPreference = "Stop"
+cd $HOME
+if (Test-Path "$HOME\cctv") { Remove-Item "$HOME\cctv" -Recurse -Force }
+git clone https://github.com/scrolltrapsboy-commits/cctv-.git "$HOME\cctv"
+cd "$HOME\cctv"
 py -3.11 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -r bridge_requirements.txt
+if (!(Test-Path ".venv\Scripts\python.exe")) { py -3.12 -m venv .venv }
+if (!(Test-Path ".venv\Scripts\python.exe")) { throw "Install Python 3.11 or 3.12 first." }
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r bridge_requirements.txt
+$token = Read-Host "Paste BRIDGE_TOKEN from Render > service > Environment"
+$render = Read-Host "Enter the exact Render service URL (https://your-service.onrender.com)"
+$rtsp = Read-Host "Enter the full camera RTSP URL including credentials"
+@"
+RENDER_WS_URL=$($render.TrimEnd('/') -replace '^https://','wss://' -replace '^http://','ws://')
+BRIDGE_TOKEN=$token
+CAMERA_RTSP_URL=$rtsp
+ONVIF_HOST=192.168.31.25
+ONVIF_PORT=8000
+"@ | Set-Content -Encoding ASCII .env
+.\.venv\Scripts\python.exe bridge_agent.py
 ```
 
-If PowerShell blocks activation, run this once in that PowerShell window:
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.\.venv\Scripts\Activate.ps1
-```
+Keep the PowerShell window open. The bridge is the laptop-to-camera local network connection. Do not paste the RTSP password into the website or GitHub.
 
-## 4. Create a local .env file
-Create a file named `.env` in the repository root (next to `bridge_agent.py`). Put these values in it:
+## Test sequence
+1. Open the deployed Render website and hard-refresh it (Ctrl+F5).
+2. Click **Test server ↔ laptop**.
+3. Click **Run camera diagnostics** and read the port results and each RTSP path result.
+4. Click **Take snapshot**. A successful frame appears below the controls.
+5. Click **Start live feed**. It relays repeated frames; this is not a direct browser-to-camera RTSP connection.
+6. Generate speech and play it using the browser audio player.
+7. The PTZ and talkback buttons currently report unsupported drivers honestly; they do not send camera movement or speaker audio.
 
-```dotenv
-RENDER_WS_URL=wss://YOUR-ACTUAL-RENDER-HOST
-BRIDGE_TOKEN=PASTE_THE_RENDER_BRIDGE_TOKEN
-CAMERA_RTSP_URL=rtsp://CAMERA_USERNAME:CAMERA_PASSWORD@192.168.31.25:5543/live/channel0
-```
-
-Replace the Render host with the exact host of your deployed website (without a trailing slash), and replace camera username/password with the camera's RTSP credentials. Keep this .env file private; it is ignored by Git.
-
-## 5. Start the bridge
-With the laptop connected to the same Wi-Fi as the camera, run:
-
-```powershell
-python bridge_agent.py
-```
-
-Leave this window open during the test. It will reconnect automatically if the WebSocket drops.
-
-## 6. Test from the website
-1. Refresh your Render website.
-2. Click **Test laptop connection**. It should show the laptop name and a successful response.
-3. Click **Get camera snapshot**. A real frame should appear if the RTSP URL and credentials are correct.
-4. Use the speech test. It only confirms the audio reaches the laptop bridge. Camera speaker talkback is not implemented in this test build.
-
-## What this test does not yet implement
-- PTZ commands.
-- Sending audio into the CP PLUS camera speaker.
-- Laptop-off / 24-hour independent operation.
-
-Those require separate camera-control and talkback drivers. Do not treat a successful bridge ping or snapshot as proof that PTZ or talkback works.
+## Important limitations
+- A bridge ping only proves laptop-to-Render connectivity.
+- RTSP must work locally from the laptop before the website can show a picture. The diagnostics now distinguish TCP reachability from RTSP frame retrieval, but incorrect RTSP credentials/path still need correcting.
+- Camera talkback on this model appears to use the camera vendor's P2P speaker protocol; the RTSP audio track is camera-to-client and cannot be used as a return audio channel. The talkback driver is not yet implemented.
+- The PTZ driver is not yet implemented in this repository. A reachable ONVIF port alone is not proof of PTZ operation.
+- The laptop must remain on and on the same LAN as the camera for this test architecture.
